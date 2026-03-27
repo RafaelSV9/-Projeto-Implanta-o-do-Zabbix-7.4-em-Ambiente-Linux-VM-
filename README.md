@@ -1,57 +1,131 @@
-# 🚀 Projeto: Implantação do Zabbix 7.4 em Ambiente Linux (VM)
+# 🚀 Projeto: Implantação de Ambiente de Monitoramento com Zabbix (Lab NOC)
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Zabbix-7.4-red?style=for-the-badge&logo=zabbix&logoColor=white" />
+  <img src="https://img.shields.io/badge/Ubuntu-Server-orange?style=for-the-badge&logo=ubuntu&logoColor=white" />
+  <img src="https://img.shields.io/badge/MySQL-Database-blue?style=for-the-badge&logo=mysql&logoColor=white" />
+  <img src="https://img.shields.io/badge/Apache-WebServer-lightgrey?style=for-the-badge&logo=apache&logoColor=black" />
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Status-Operacional-success?style=flat-square" />
+  <img src="https://img.shields.io/badge/Ambiente-Laboratório-blue?style=flat-square" />
+  <img src="https://img.shields.io/badge/Foco-NOC%20%7C%20Monitoramento-important?style=flat-square" />
+</p>
+
+---
 
 ## 📌 Visão Geral
 
-Este projeto documenta a instalação, configuração e validação do Zabbix 7.4 em um ambiente virtual Linux (Ubuntu), com foco em monitoramento de infraestrutura e criação de alertas.
+Este projeto tem como objetivo a construção de um ambiente completo de monitoramento utilizando o **Zabbix 7.4**, simulando um cenário real de operação de redes (NOC).
 
-O objetivo foi simular um cenário real de NOC, incluindo coleta de métricas, criação de triggers e validação de alertas.
-
----
-
-## 🖥️ Ambiente Utilizado
-
-* Sistema Operacional: Ubuntu Server
-* Plataforma: Máquina Virtual
-* Zabbix: 7.4
-* Banco de Dados: MySQL
-* Web Server: Apache2
-* Firewall: UFW
+A implementação foi realizada em uma máquina virtual Linux, contemplando desde a configuração da infraestrutura base até a criação de alertas proativos.
 
 ---
 
-## ⚙️ Etapas de Implementação
+## 🎯 Objetivo
 
-### 🔹 1. Instalação do Zabbix
+* Implantar um servidor de monitoramento
+* Coletar métricas reais do sistema
+* Criar alertas baseados em thresholds
+* Validar comportamento em cenário de carga
+* Simular operação de NOC
 
-Instalação dos pacotes principais:
+---
+
+## 🖥️ Arquitetura do Ambiente
+
+```text
+[ Zabbix Server ]
+        │
+        │ (Agent)
+        ▼
+[ Host Monitorado - VM Linux ]
+```
+
+---
+
+## ⚙️ Configuração da Máquina Virtual
+
+### 🔹 Especificações
+
+| Recurso | Configuração      |
+| ------- | ----------------- |
+| Sistema | Ubuntu Server LTS |
+| CPU     | 2 vCPUs           |
+| RAM     | 2 GB              |
+| Disco   | 20 GB             |
+| Rede    | Bridge / NAT      |
+
+---
+
+### 🔹 Configuração de Rede (IP Fixo)
+
+```yaml
+network:
+  version: 2
+  ethernets:
+    ens32:
+      dhcp4: no
+      addresses:
+        - 192.168.5.13/24
+      routes:
+        - to: default
+          via: 192.168.5.1
+      nameservers:
+        addresses: [8.8.8.8, 1.1.1.1]
+```
+
+---
+
+### 🔹 Acesso Remoto (SSH)
 
 ```bash
-apt update
+apt install openssh-server -y
+systemctl enable ssh
+systemctl start ssh
+```
+
+---
+
+### 🔹 Firewall
+
+```bash
+ufw allow 22/tcp
+ufw allow 80/tcp
+ufw enable
+```
+
+---
+
+## 🧱 Implantação do Zabbix
+
+### 🔹 Instalação
+
+```bash
 apt install zabbix-server-mysql zabbix-frontend-php zabbix-apache-conf zabbix-agent -y
 ```
 
 ---
 
-### 🔹 2. Configuração do Banco de Dados
-
-Criação do banco:
+### 🔹 Banco de Dados
 
 ```sql
 create database zabbix character set utf8mb4 collate utf8mb4_bin;
-create user 'zabbix'@'localhost' identified by 'senha';
+create user 'zabbix'@'localhost' identified by 'password';
 grant all privileges on zabbix.* to 'zabbix'@'localhost';
 flush privileges;
 ```
 
-Importação do schema:
+Importação:
 
 ```bash
-zcat /usr/share/zabbix-sql-scripts/mysql/server.sql.gz | mysql -uzabbix -p zabbix
+zcat /usr/share/zabbix/sql-scripts/mysql/server.sql.gz | mysql -uzabbix -p zabbix
 ```
 
 ---
 
-### 🔹 3. Configuração do Zabbix Server
+### 🔹 Configuração do Servidor
 
 Arquivo:
 
@@ -59,26 +133,13 @@ Arquivo:
 /etc/zabbix/zabbix_server.conf
 ```
 
-Parâmetro configurado:
-
 ```bash
-DBPassword=senha
+DBPassword=password
 ```
 
 ---
 
-### 🔹 4. Configuração do Firewall
-
-Liberação da porta HTTP:
-
-```bash
-ufw allow 80/tcp
-ufw status
-```
-
----
-
-### 🔹 5. Inicialização dos Serviços
+### 🔹 Inicialização dos Serviços
 
 ```bash
 systemctl restart zabbix-server zabbix-agent apache2
@@ -89,59 +150,47 @@ systemctl enable zabbix-server zabbix-agent apache2
 
 ## 🌐 Acesso Web
 
-Acesso via navegador:
-
 ```text
-http://<IP_DO_SERVIDOR>/zabbix
+http://192.168.5.13/zabbix
 ```
 
 ---
 
-## 🌎 Ajuste de Locale (Idioma)
-
-Geração do locale pt_BR:
+## 🌎 Configuração de Idioma
 
 ```bash
 locale-gen pt_BR.UTF-8
 update-locale LANG=pt_BR.UTF-8
+systemctl restart apache2
 ```
 
 ---
 
-## 📊 Configuração Inicial via Interface Web
+## 📊 Monitoramento com Agent
 
-* Tipo de banco: MySQL
-* Host: localhost
-* Database: zabbix
-* Usuário: zabbix
-* Timezone: America/Sao_Paulo
+Configuração:
 
----
-
-## 🔐 Acesso Inicial
-
-* Usuário: Admin
-* Senha: zabbix
-
----
-
-## 📈 Criação de Alerta (Trigger)
-
-### 🔥 Monitoramento de CPU
-
-Trigger criada:
-
-```text
-CPU utilization above 80% on {HOST.NAME}
+```bash
+/etc/zabbix/zabbix_agentd.conf
 ```
 
-Expressão:
+```bash
+Server=127.0.0.1
+ServerActive=127.0.0.1
+Hostname=Zabbix server
+```
+
+---
+
+## 🚨 Criação de Alertas
+
+### 🔹 CPU Alta
 
 ```text
 avg(/Zabbix server/system.cpu.util[,system],1m)>80
 ```
 
-Recovery:
+### 🔄 Recovery
 
 ```text
 avg(/Zabbix server/system.cpu.util[,system],1m)<60
@@ -149,67 +198,59 @@ avg(/Zabbix server/system.cpu.util[,system],1m)<60
 
 ---
 
-## 🧪 Teste de Alerta
-
-Ferramenta utilizada:
+## 🧪 Teste de Carga
 
 ```bash
 apt install stress -y
-```
-
-Execução:
-
-```bash
 stress --cpu 2 --timeout 60
 ```
 
-Resultado:
+✔️ Resultado:
 
 * CPU elevada
-* Trigger disparada
-* Evento visível em Monitoring → Problems
+* Trigger acionada
+* Evento exibido no dashboard
 
 ---
 
-## 📊 Dashboard
+## 📈 Resultados Obtidos
 
-* Visualização de CPU
-* Status do host
-* Eventos ativos
-* Métricas em tempo real
+* Monitoramento em tempo real ativo
+* Alertas funcionando corretamente
+* Dashboard com métricas dinâmicas
+* Integração Server + Agent validada
 
 ---
 
-## 🧠 Conceitos Aplicados
+## 🧠 Aprendizados
 
-* Monitoramento ativo e passivo
-* Criação de triggers
-* Threshold tuning
-* Coleta de métricas via agent
-* Visualização em dashboard
-* Simulação de cenário NOC
+* Configuração de ambiente Linux para produção
+* Conceitos de monitoramento ativo e passivo
+* Criação e ajuste de triggers
+* Troubleshooting de rede e serviços
+* Simulação de ambiente NOC
 
 ---
 
 ## 🚀 Próximos Passos
 
+* Integração com Telegram (alertas em tempo real)
 * Monitoramento de hosts externos
-* Configuração de alertas via Telegram
-* Implementação de mapas (Zabbix Maps)
-* Monitoramento de rede e serviços
+* Implementação de mapas de rede
 * Integração com Grafana
+* Monitoramento via SNMP
 
 ---
 
 ## 👨‍💻 Autor
 
-Rafael dos Santos Vicente
-Analista Técnico – Telecom / NOC
+**Rafael dos Santos Vicente**
+Analista Técnico | Telecom | NOC
 
 ---
 
-## 📎 Observações
+## ⭐ Conclusão
 
-Este ambiente foi construído com foco em aprendizado prático e simulação de cenários reais de monitoramento utilizados em operações de rede (NOC).
+Este projeto demonstra a capacidade de construir e operar um ambiente completo de monitoramento, desde a infraestrutura base até a geração de alertas proativos, simulando cenários reais de operação em um NOC.
 
 ---
